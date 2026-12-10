@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ml">
+<head>
+<meta charset="utf-8">
+<title>Snake</title>
+<meta name="claude:search" content="A classic Snake game. Steer the snake to eat food and grow without hitting walls or yourself. Works with swipes, on-screen buttons or arrow keys. Styled like a green palm-leaf board.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#10241a;--board:#0b1a12;--ink:#e8f1d4;--snake:#9be15d;--head:#d4ff8a;--food:#ff6b4a;--muted:#7fa088;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10241a}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:Georgia,'Times New Roman',serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:12px;touch-action:none;user-select:none}
+.bar{display:flex;gap:28px;font-size:18px}
+.bar b{font-size:26px;color:var(--head)}
+.wrap{position:relative;width:min(92vw,56vh,420px);aspect-ratio:1}
+canvas{width:100%;height:100%;background:var(--board);border:3px solid #2c4d3a;border-radius:10px;display:block}
+.msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(11,26,18,.88);border-radius:10px;text-align:center}
+.msg h1{margin:0;font-size:30px}
+.msg p{margin:0;color:var(--muted);font-size:15px}
+button{font:inherit;cursor:pointer}
+.go{background:var(--snake);color:#10241a;border:0;border-radius:24px;padding:12px 32px;font-size:18px;font-weight:bold}
+.pad{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(2,56px);gap:8px}
+.pad button{background:#1c3a2a;color:var(--ink);border:1px solid #2c4d3a;border-radius:12px;font-size:22px}
+.pad button:active{background:#2c4d3a}
+.u{grid-column:2}.l{grid-row:2;grid-column:1}.d{grid-row:2;grid-column:2}.r{grid-row:2;grid-column:3}
+</style>
+</head>
+<body>
+<div class="bar"><div>സ്കോർ <b id="s">0</b></div><div>ബെസ്റ്റ് <b id="b">0</b></div></div>
+<div class="wrap">
+<canvas id="c" width="420" height="420"></canvas>
+<div class="msg" id="m"><h1 id="t">സ്നേക്ക്</h1><p id="h">സ്വൈപ്പ് ചെയ്തോ ബട്ടൺ അമർത്തിയോ നിയന്ത്രിക്കാം</p><button class="go" id="go">തുടങ്ങാം</button></div>
+</div>
+<div class="pad">
+<button class="u" data-d="u" aria-label="മുകളിലേക്ക്">▲</button>
+<button class="l" data-d="l" aria-label="ഇടത്തേക്ക്">◀</button>
+<button class="d" data-d="d" aria-label="താഴേക്ക്">▼</button>
+<button class="r" data-d="r" aria-label="വലത്തേക്ക്">▶</button>
+</div>
+<script>
+const N=21,C=420/N,cv=document.getElementById('c'),x=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+let snake,dir,next,food,score,best=0,timer,running=false;
+try{best=+localStorage.getItem('snakeBest')||0}catch(e){}
+$('b').textContent=best;
+const V={u:[0,-1],d:[0,1],l:[-1,0],r:[1,0]};
+function placeFood(){do{food=[Math.random()*N|0,Math.random()*N|0]}while(snake.some(p=>p[0]==food[0]&&p[1]==food[1]))}
+function start(){
+  snake=[[10,10],[9,10],[8,10]];dir=next=V.r;score=0;$('s').textContent=0;
+  placeFood();running=true;$('m').style.display='none';
+  clearInterval(timer);timer=setInterval(step,120);draw();
+}
+function over(){
+  running=false;clearInterval(timer);
+  if(score>best){best=score;$('b').textContent=best;try{localStorage.setItem('snakeBest',best)}catch(e){}}
+  $('t').textContent='കഴിഞ്ഞു!';$('h').textContent='സ്കോർ: '+score;$('go').textContent='വീണ്ടും കളിക്കാം';$('m').style.display='flex';
+}
+function step(){
+  dir=next;
+  const h=[snake[0][0]+dir[0],snake[0][1]+dir[1]];
+  if(h[0]<0||h[1]<0||h[0]>=N||h[1]>=N||snake.some(p=>p[0]==h[0]&&p[1]==h[1]))return over();
+  snake.unshift(h);
+  if(h[0]==food[0]&&h[1]==food[1]){score++;$('s').textContent=score;placeFood();
+    if(score%5==0){clearInterval(timer);timer=setInterval(step,Math.max(60,120-score*2))}}
+  else snake.pop();
+  draw();
+}
+function draw(){
+  x.clearRect(0,0,420,420);
+  x.fillStyle='#ff6b4a';x.beginPath();x.arc(food[0]*C+C/2,food[1]*C+C/2,C/2-3,0,7);x.fill();
+  snake.forEach((p,i)=>{x.fillStyle=i?'#9be15d':'#d4ff8a';x.beginPath();x.roundRect(p[0]*C+1,p[1]*C+1,C-2,C-2,6);x.fill()});
+}
+function turn(k){const d=V[k];if(!d||!running)return;if(d[0]+dir[0]==0&&d[1]+dir[1]==0)return;next=d}
+$('go').onclick=start;
+document.querySelectorAll('.pad button').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();turn(b.dataset.d)}));
+addEventListener('keydown',e=>{const m={ArrowUp:'u',ArrowDown:'d',ArrowLeft:'l',ArrowRight:'r'}[e.key];if(m){e.preventDefault();turn(m)}});
+let sx,sy;
+addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+addEventListener('touchend',e=>{
+  const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;
+  if(Math.max(Math.abs(dx),Math.abs(dy))<24)return;
+  turn(Math.abs(dx)>Math.abs(dy)?(dx>0?'r':'l'):(dy>0?'d':'u'));
+},{passive:true});
+snake=[[10,10]];food=[15,10];draw();
+</script>
+</body>
+</html>
